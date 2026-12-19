@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Provider headers, session delete & remote access",
+    "description": "Adds per-provider HTTP header and User-Agent editors, a confirmed Delete session action, and Tailscale Remote access with one-use QR login.",
+    "detail": "docs/DETAIL.md"
+  }
+}

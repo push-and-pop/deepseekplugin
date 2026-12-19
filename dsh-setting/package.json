@@ -1,0 +1,50 @@
+{
+  "name": "@local/dsh-setting",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Adds provider headers and User-Agent overrides, permanent cold-session deletion, and Tailscale Remote access with QR login to DSH.",
+  "icon": "icon.svg",
+  "license": "MIT",
+  "engines": {
+    "dsh": "^0.3.0-rc.3"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "lib",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg",
+    "README.md",
+    "LICENSE"
+  ],
+  "dependencies": {
+    "@deepseek-ai/schemastery": "3.20.1",
+    "qrcode-generator": "2.0.4"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-settings-models",
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-api-remotes",
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-remote-connection",
+        "@deepseek-ai/dsh-device-hub"
+      ]
+    }
+  }
+}

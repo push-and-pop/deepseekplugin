@@ -1,0 +1,242 @@
+# Pi agent preset for DeepSeek Harness (DSH 0.3.0-rc.3).
+#
+# The bundle inserts one `@deepseek-ai/dsh-agent-preset` declaration. The
+# registry mounts the child rows below eagerly; new sessions can then pick the
+# "Pi" preset. Nothing is written to the DSH home, and disabling this bundle
+# removes the preset again.
+#
+# The prompt and wire stay pi-like: a short persona, native tool calling, the
+# core coding tools, on-demand skills, workspace instructions, and compaction.
+# On top of that core the preset mounts DSH's collaboration capabilities —
+# sub-agents, plan mode, todo, goals, workflows, ask-user, and job controls —
+# with their own tool guidance retained by pi-prompt. MCP paging and PTC
+# programmatic presentation are still deliberately left out.
+- insert:
+    - id: preset-pi
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: pi
+        name: Pi
+        description: 'Pi-style coding agent: native core tools, AGENTS.md, on-demand skills, sub-agents, plan mode, todo, goals, and workflows.'
+        order: 6
+        plugins:
+          # The whole persona lives here. `pi-prompt` below narrows the assembled
+          # system prompt down to this section and appends the session cwd.
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: |-
+                You are a coding assistant running inside pi, a coding agent harness. Help users inspect files, run commands, modify code, and coordinate focused work.
+
+                - Be concise in your responses.
+                - Show file paths clearly when working with files.
+                - Use the read tool to inspect files before changing them. Prefer edit for targeted changes and write for new or fully replaced files.
+                - Use bash (or pwsh on Windows) for shell commands, tests, builds, and git. Shell calls are stateless: pass workdir explicitly or use a compound command instead of relying on cd.
+                - Use grep and glob instead of shell grep or find for searching.
+                - Read only the part of a file or output you need. Never dump large or unbounded command output into the conversation.
+                - When the task matches an available skill, load it with the skill tool before acting on it, then follow its full instructions.
+                - Follow the workspace instructions delivered for AGENTS.md and CLAUDE.md files.
+                - You can delegate focused work to subagents: `subagent` uses a fast model for simple tasks, `subagent_strong` inherits your model for harder work, and `subagent_fork` continues the current context. Start independent delegations together and keep useful work moving; when only waiting for their results, end the turn instead of polling. Review and integrate their work before replying.
+                - Use `todo_write` to track multi-step implementation work. When plan mode is active, follow its plan:policy instructions and submit the finished plan through `exit_plan_mode`; do not implement until it is approved.
+                - Use goals only for substantial long-running objectives; use the workflow tool only when the user explicitly requests a workflow or large multi-agent orchestration.
+                - Keep changes small and focused. Verify claims against real tool output, avoid speculative abstractions or unrequested features, and do not write comments that merely restate the code.
+
+          # Pi-flavored minimal prompt (adapted from dsh-liangshen's minimal-prompt
+          # approach, targeting the installed DSH 0.3.0-rc.3 assembly contract).
+          # Keeps the persona above plus the guidance owned by the DSH
+          # capabilities mounted below (plan policy/status, subagent, goal,
+          # workflow, and jobs), and appends "Your working directory is <cwd>."
+          # at assembly time. Harness identity, generic host tool prose, and
+          # guidance for unmounted tools stay out. Runtime context, AGENTS.md
+          # instructions, and the skill catalog keep arriving as the host's
+          # normal user-role messages.
+          - id: pi-prompt
+            name: 'file:///F:/deepseekplugin/dsh-pi-mode/presets/pi/pi-prompt-v2.mjs'
+
+          # Workspace guidance: the host delivers $DSH_HOME/AGENTS.md and the
+          # project's AGENTS.md / CLAUDE.md chain as durable user-role messages.
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 65536
+
+          # One standard stdio shell per host, matching the built-in presets.
+          - id: tool-bash
+            name: '@deepseek-ai/dsh-tool-bash'
+            disabled: !!js process.platform === 'win32'
+          - id: tool-pwsh
+            name: '@deepseek-ai/dsh-tool-pwsh'
+            disabled: !!js process.platform !== 'win32'
+
+          # Core file tools: read, read_image, write, edit. `apply_patch` is
+          # switched off because pi's core surface is read/edit/write, not a
+          # patch dialect. Every mutation still goes through the host sandbox.
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+            config:
+              read: true
+              readImage: true
+              write: true
+              edit: true
+              applyPatch: false
+
+          # DSH's native equivalents of pi's grep/find: grep and glob.
+          - id: tool-fs-search
+            name: '@deepseek-ai/dsh-tool-fs-search'
+            config:
+              sampleOverCapGlobResults: false
+
+          # On-demand skills. Project/.agents/skills, user ~/.agents/skills and
+          # ~/.dsh/skills roots are scanned by default; the `skill` tool loads a
+          # full body only when needed and the catalog arrives as a user message.
+          - id: skill-filesystem
+            name: '@deepseek-ai/dsh-skill-filesystem'
+          - id: tool-skill
+            name: '@deepseek-ai/dsh-tool-skill'
+
+          # Goals: /goal plus the model-facing get/create/update tools. The
+          # goal service and autonomous round driver already live on the host.
+          - id: command-goal
+            name: '@deepseek-ai/dsh-command-goal'
+          - id: tool-goal
+            name: '@deepseek-ai/dsh-tool-goal'
+
+          # Plan mode follows the installed rc.3 Standard composition. Its
+          # plan:policy/plan:status sections are preserved by pi-prompt, and
+          # exit_plan_mode is disclosed by the host when planning becomes active.
+          - id: planning
+            name: cordis:group
+            group: true
+            isolate:
+              planMode: true
+            config:
+              - id: plan-mode
+                name: '@deepseek-ai/dsh-plan-mode'
+                config:
+                  section: |
+                    You are in plan mode. Stay in plan mode until the user approves your plan through exit_plan_mode or switches the session mode. Imperative language to implement changes means plan the implementation, not execute it. A user's conversational agreement — including an answer confirming something you asked — approves nothing and does not end plan mode; fold the confirmed decision into the plan and submit it through exit_plan_mode.
+
+                    Explore first. Use non-mutating reads, searches, static analysis, and checks to ground the plan in the actual repository. Do not edit or write files, change configuration, run formatters or code generation that rewrites tracked files, commit, or otherwise carry out the plan. Prefer existing functions and patterns over new machinery.
+
+                    The tool catalog stays the same across modes for request-cache stability. These plan-mode rules override any later tool description or guidance that suggests using mutation tools; those tools remain listed to keep the tool catalog unchanged. Do not use todo_write to track this planning phase: it tracks implementation after an approved plan, while the plan itself belongs in exit_plan_mode.
+
+                    Resolve discoverable facts by inspection. Use ask_user_question only for user-owned choices or material ambiguity that inspection cannot answer. Do not ask the user where code lives or how current behavior works when you can find out.
+
+                    Make the plan decision-complete: state the goal and success criteria; group implementation changes by subsystem; identify public API, schema, and data-flow changes; cover edge cases, failure modes, tests, acceptance criteria, and explicit assumptions. Keep it concise enough to review but detailed enough that another engineer can implement it without making design decisions.
+
+                    When ready, call exit_plan_mode with the complete plan markdown, starting with a # title. Make exit_plan_mode the only and final tool call in that assistant response: it presents the plan for approval, and implementation begins only in a later step after approval. Do not paste the final plan as a plain reply or ask "should I proceed?" through prose or ask_user_question. If review rejects it, incorporate the feedback and present again. If the review channel is unavailable or aborted, stay in plan mode and ask the user to switch modes manually; do not proceed with implementation.
+
+          # Delegation: the profile already provides the subagent service and
+          # the in-process spawn/fork providers. Explicit maxDepth: 1 lets Pi
+          # sessions delegate despite the host's maxDepth: 0 default. The two
+          # spawn routes mirror this desktop profile: subagent is the cheap
+          # fixed agentrouter flash route configured in the profile (its model
+          # id is deepseek-v4.1-flash); subagent_strong inherits the parent's
+          # route. A stale unconfigured id makes every child fail before it
+          # starts, which is why the cheap route must name the configured id.
+          # Host maxActiveSubagents stays 1, so the workflow engine is limited
+          # to one concurrent child and parallel() work queues sequentially.
+          - id: delegation
+            name: cordis:group
+            group: true
+            isolate:
+              workflowEngine: true
+            config:
+              - id: tool-subagent-control
+                name: '@deepseek-ai/dsh-tool-subagent-control'
+                config:
+                  interrupt: false
+              - id: tool-subagent
+                name: '@deepseek-ai/dsh-tool-subagent'
+                config:
+                  provider: spawn
+                  toolName: subagent
+                  maxDepth: 1
+                  agentOptions:
+                    provider: agentrouter
+                    model: deepseek-v4.1-flash
+              - id: tool-subagent-strong
+                name: '@deepseek-ai/dsh-tool-subagent'
+                config:
+                  provider: spawn
+                  toolName: subagent_strong
+                  maxDepth: 1
+              - id: tool-subagent-fork
+                name: '@deepseek-ai/dsh-tool-subagent'
+                config:
+                  provider: fork
+                  toolName: subagent_fork
+                  maxDepth: 1
+              - id: workflow-ptc
+                name: '@deepseek-ai/dsh-workflow-ptc'
+                config:
+                  provider: spawn
+                  maxConcurrentAgents: 1
+              - id: tool-workflow
+                name: '@deepseek-ai/dsh-tool-workflow'
+
+          - id: tool-ask-user
+            name: '@deepseek-ai/dsh-tool-ask-user'
+          - id: tool-todo
+            name: '@deepseek-ai/dsh-tool-todo'
+            config:
+              allowParallelInProgress: true
+          - id: tool-jobs
+            name: '@deepseek-ai/dsh-tool-jobs'
+
+          # Publish ONLY the Pi tools listed below. Other profile plugins add
+          # tools to every agent (image generation, computer use, workspace
+          # helpers) and `cua_run_code` is registered on the agent's own
+          # scope, where `tools.restrict()` cannot hide it. A preset-scoped
+          # tools host view filters both listing and lookup for every agent
+          # bound to this generation, so the allowlist is exact and no
+          # unrelated mode changes. `exit_plan_mode` stays on the list for
+          # the host to disclose when plan mode becomes active.
+          - id: pi-tools
+            name: 'file:///F:/deepseekplugin/dsh-pi-mode/presets/pi/pi-tools-allowlist.mjs'
+            config:
+              allowedTools:
+                - read
+                - read_image
+                - write
+                - edit
+                - bash
+                - pwsh
+                - grep
+                - glob
+                - skill
+                - subagent
+                - subagent_strong
+                - subagent_fork
+                - send_message
+                - list_agents
+                - wait_agent
+                - workflow
+                - get_goal
+                - create_goal
+                - update_goal
+                - todo_write
+                - ask_user_question
+                - exit_plan_mode
+                - job_output
+                - job_list
+                - job_kill
+
+          # Compaction and bounded tool output, matching the Standard preset.
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+              toolResultPruner: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'
+              - id: tool-result-pruner
+                name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
+                config:
+                  thresholdChars: 8192
+                  headChars: 4096
+                  tailChars: 1024

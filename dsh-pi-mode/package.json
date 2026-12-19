@@ -1,0 +1,27 @@
+{
+  "name": "@local/dsh-pi-mode",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Pi mode for DeepSeek Harness: a lean Pi-style coding agent with native core tools, AGENTS.md, on-demand skills, compaction, and DSH subagents, plan mode, todo, goals, and workflows.",
+  "icon": "icon.svg",
+  "exports": {
+    "./presets/*": "./presets/*",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "cordis.patch.yml",
+    "presets",
+    "locale/*.json",
+    "icon.svg",
+    "LICENSE",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

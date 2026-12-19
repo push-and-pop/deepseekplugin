@@ -1,0 +1,9 @@
+# Installed dependencies are local state; the lockfiles are tracked.
+node_modules/
+
+# Local runtime and editor files.
+.env
+.env.*
+*.log
+.DS_Store
+Thumbs.db

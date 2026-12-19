@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "模型请求头、会话删除与远程访问",
+    "description": "添加模型提供商的请求头与 User-Agent 编辑器、二次确认的会话删除，以及通过 Tailscale Serve 和一次性二维码登录的远程访问。",
+    "detail": "docs/DETAIL.md"
+  }
+}

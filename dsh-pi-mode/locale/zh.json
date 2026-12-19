@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Pi 模式",
+    "description": "添加 Pi 智能体预设：受 pi 启发的精简编码模式，使用原生核心工具（read、write、edit、shell、grep、glob）、AGENTS.md 工作区指令、按需加载的技能与上下文压缩，并挂载 DSH 协作能力（子智能体、计划模式、todo、goals、workflow）。预设级 allowlist 会排除无关的全局工具。启用本插件后，新建会话时在模式选择器中选择 Pi。"
+  }
+}

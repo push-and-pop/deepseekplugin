@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Pi mode",
+    "description": "Adds the Pi agent preset: a lean, Pi-style coding agent with native core tools (read, write, edit, shell, grep, glob), AGENTS.md, on-demand skills, and compaction, plus DSH collaboration (subagents, plan mode, todo, goals, and workflows). Its preset-scoped allowlist keeps unrelated global tools out. Enable this bundle, then pick Pi when creating a new session."
+  }
+}

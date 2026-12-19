@@ -1,0 +1,6 @@
+# Per-provider custom request headers for the Models settings page.
+# The Host row stores headers for the official DeepSeek routes in its own
+# volatile config. Pi-ai routes are edited in their existing profile `headers`.
+- insert:
+    - id: dsh-setting
+      name: '@local/dsh-setting'
